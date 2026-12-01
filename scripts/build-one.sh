@@ -36,8 +36,11 @@ find "$tree" -type f \( -name '*.c' -o -name '*.S' \) -print0 |
     touch "${source%.*}.d"
   done
 
+# The 2007 makefile passes -march=uc. GCC 4.4.7 reads that as ucr1, while
+# -mpart=uc3a0512 selects ucr2, and the two flags then conflict. ucr2 is
+# the architecture that part already implies.
 echo "build-one: $LABEL $OPT ($flags)"
-make -C "$demo_dir" OPTIMIZATION="$flags"
+make -C "$demo_dir" ARCH=ucr2 OPTIMIZATION="$flags"
 
 out=$root/out/${LABEL}-${OPT}
 mkdir -p "$out"

@@ -13,7 +13,7 @@ This work is undertaken on a best-effort basis. There is no warranty of suitabil
 
 ## What is compared
 
-`-O0` is the optimization the demo's own makefile requests. `-O2` and `-Os` are the quality comparison. Both builds keep `-ffunction-sections`, `-fdata-sections`, and the demo's `--gc-sections` link.
+`-O0` is the optimization the demo's own makefile requests. `-O2` and `-Os` are the quality comparison. Both builds keep `-ffunction-sections`, `-fdata-sections`, and the demo's `--gc-sections` link. The makefile's `-march=uc` is passed as `-march=ucr2`, because that is the architecture `-mpart=uc3a0512` already selects and the generic `uc` name now conflicts with it.
 
 The report has two sizes:
 
