@@ -37,10 +37,11 @@ grep -q mno-cond-exec-before-reload "$makefile"
 sed -i '/mno-cond-exec-before-reload/d' "$makefile"
 
 echo "build-one: $LABEL $OPT (-O$level)"
-make -C "$demo_dir" BUILD_OPTIMIZATION="$level" V=1
-
 out=$root/out/${LABEL}-${OPT}
 mkdir -p "$out"
+# Keep the recipe. --linkrelax and --relax are added by the compiler
+# spec, and the log is the only record of whether this build passed them.
+make -C "$demo_dir" BUILD_OPTIMIZATION="$level" V=1 2>&1 | tee "$out/build.log"
 cp "$demo_dir/$elf" "$out/$elf"
 avr32-size -A "$out/$elf" > "$out/image-size.txt"
 avr32-nm -S -P "$out/$elf" > "$out/nm.txt"
@@ -58,6 +59,43 @@ while IFS= read -r -d '' obj; do
   printf '%s %s\n' "$text" "$rel" >> "$out/objects.txt"
 done < <(find "$tree" -type f -name '*.o' -print0)
 
+# Linker relaxation evidence. The linked ELF no longer has the
+# relocations, and its e_flags word does not record whether inputs were
+# marked relaxable. EF_AVR32_LINKRELAX is bit 0 of an object's flags.
+# R_AVR32_CPCALL is the reloc the relaxer rewrites to rcall.
+{
+  echo "=== recipe ==="
+  echo "linkrelax lines: $(grep -c -- '--linkrelax' "$out/build.log" || true)"
+  echo "--relax lines, including those inside --linkrelax: $(grep -c -- '--relax' "$out/build.log" || true)"
+  echo "--- lines that mention relax or the link ---"
+  grep -n -E -- '--linkrelax|--relax|avr32-ld|'"$elf" "$out/build.log" || true
+  echo
+  echo "=== project objects ==="
+  while IFS= read -r -d '' obj; do
+    rel=${obj#"$tree/"}
+    flags=$(avr32-readelf -h "$obj" | awk '/Flags:/ { print; exit }')
+    echo "$rel"
+    echo "  $flags"
+    avr32-readelf -rW "$obj" | awk '
+      $3 ~ /^R_AVR32_/ { count[$3]++ }
+      END {
+        for (t in count)
+          printf "  %6d %s\n", count[t], t
+      }
+    ' | sort -k2
+  done < <(find "$tree" -type f -name '*.o' -print0)
+  echo
+  echo "=== toolchain startup objects ==="
+  flags=(-march=ucr2 -mpart=uc3a0512)
+  for name in crt0.o crti.o crtn.o crtbegin.o crtend.o; do
+    path=$(avr32-gcc "${flags[@]}" -print-file-name="$name")
+    echo "$name $path"
+    if [[ -f $path ]]; then
+      avr32-readelf -h "$path" | awk '/Flags:/ { print "  " $0; exit }'
+    fi
+  done
+} > "$out/relax.txt"
+
 avr32-gcc --version | head -n 1 > "$out/compiler.txt"
 
 # Real listings from this image's objdump. The objects are the ones whose
@@ -71,6 +109,12 @@ while IFS= read -r -d '' obj; do
   case $base in
     port.o|flop.o|tasks.o|usart.o|flashc.o|serial.o|queue.o|pm.o|pm_conf_clocks.o|AltQTest.o|GenQTest.o)
       avr32-objdump -d "$obj" > "$dis/$base.dis"
+      ;;
+  esac
+  case $base in
+    main.o|usart.o)
+      avr32-objdump -dr "$obj" > "$dis/$base.rel.dis"
+      avr32-readelf -rW "$obj" > "$dis/$base.rel.txt"
       ;;
   esac
 done < <(find "$tree" -type f -name '*.o' -print0)

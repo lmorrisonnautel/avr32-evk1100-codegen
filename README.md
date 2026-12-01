@@ -30,7 +30,7 @@ The sources are downloaded at build time and are not stored in this repository.
 bash scripts/run.sh
 ```
 
-The report is `out/report.md`. GitHub Actions runs the same script and uploads `out`.
+The report is `out/report.md`. GitHub Actions runs the same script and uploads `out`. Each build also writes `relax.txt`: the assembler and linker lines, each object's ELF flags, and its relocation-type counts. `dis/main.o.rel.dis` and `dis/usart.o.rel.dis` are those objects with relocations still attached.
 
 ## Stretch goal
 
