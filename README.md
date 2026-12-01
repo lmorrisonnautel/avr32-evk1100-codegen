@@ -13,7 +13,7 @@ This work is undertaken on a best-effort basis. There is no warranty of suitabil
 
 ## What is compared
 
-`-O0` is the optimization the demo's own makefile requests. `-O2` and `-Os` are the quality comparison. Both builds keep `-ffunction-sections`, `-fdata-sections`, and the demo's `--gc-sections` link. The makefile's `-march=uc` is passed as `-march=ucr2`, because that is the architecture `-mpart=uc3a0512` already selects and the generic `uc` name now conflicts with it.
+`-O0` is the optimization the demo's own makefile requests. `-O2` and `-Os` are the quality comparison. Both builds keep `-ffunction-sections`, `-fdata-sections`, and the demo's `--gc-sections` link. The makefile's `-march=uc` is passed as `-march=ucr2`, because that is the architecture `-mpart=uc3a0512` already selects and the generic `uc` name now conflicts with it. `compat/uc3-header-names.h` is force-included so the 2007 demo's pin names resolve to the names in header pack 6.2.0.742. Both images receive the same aliases.
 
 The report has two sizes:
 

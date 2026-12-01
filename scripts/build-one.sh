@@ -38,9 +38,11 @@ find "$tree" -type f \( -name '*.c' -o -name '*.S' \) -print0 |
 
 # The 2007 makefile passes -march=uc. GCC 4.4.7 reads that as ucr1, while
 # -mpart=uc3a0512 selects ucr2, and the two flags then conflict. ucr2 is
-# the architecture that part already implies.
+# the architecture that part already implies. The force-included header
+# restores the pin names that header pack 6.2 renamed.
 echo "build-one: $LABEL $OPT ($flags)"
-make -C "$demo_dir" ARCH=ucr2 OPTIMIZATION="$flags"
+make -C "$demo_dir" ARCH=ucr2 OPTIMIZATION="$flags" \
+  C_EXTRA_FLAGS="-include /work/compat/uc3-header-names.h"
 
 out=$root/out/${LABEL}-${OPT}
 mkdir -p "$out"
