@@ -59,4 +59,55 @@ while IFS= read -r -d '' obj; do
 done < <(find "$tree" -type f -name '*.o' -print0)
 
 avr32-gcc --version | head -n 1 > "$out/compiler.txt"
+
+# Real listings from this image's objdump. The objects are the ones whose
+# text moved between the two compilers; the ELF listing includes the
+# newlib and libgcc functions this link actually pulled in.
+dis=$out/dis
+mkdir -p "$dis"
+avr32-objdump -d "$out/$elf" > "$dis/image.dis"
+while IFS= read -r -d '' obj; do
+  base=$(basename "$obj")
+  case $base in
+    port.o|flop.o|tasks.o|usart.o|flashc.o|serial.o|queue.o|pm.o|pm_conf_clocks.o|AltQTest.o|GenQTest.o)
+      avr32-objdump -d "$obj" > "$dis/$base.dis"
+      ;;
+  esac
+done < <(find "$tree" -type f -name '*.o' -print0)
+
+# The precompiled libraries do not depend on the demo's optimization.
+if [[ $OPT == Os ]]; then
+  libout=$root/out/${LABEL}-libs
+  mkdir -p "$libout/dis"
+  flags=(-march=ucr2 -mpart=uc3a0512)
+  avr32-gcc "${flags[@]}" -print-multi-directory > "$libout/multidir.txt"
+  for name in libgcc.a libc.a libm.a; do
+    path=$(avr32-gcc "${flags[@]}" -print-file-name="$name")
+    printf '%s\n' "$path" > "$libout/$name.path"
+    if [[ -f $path ]]; then
+      avr32-nm -A -S -P --defined-only "$path" > "$libout/$name.nm"
+    else
+      echo "build-one: missing $name ($path)" >&2
+    fi
+  done
+  libgcc=$(avr32-gcc "${flags[@]}" -print-file-name=libgcc.a)
+  if [[ -f $libgcc ]]; then
+    avr32-objdump -d "$libgcc" > "$libout/dis/libgcc.dis"
+  fi
+  libc=$(avr32-gcc "${flags[@]}" -print-file-name=libc.a)
+  if [[ -f $libc ]]; then
+    members=$(mktemp -d)
+    while IFS= read -r member; do
+      case $member in
+        *malloc*|*realloc*|*dtoa*|*vfprintf*)
+          stem=$(basename "$member" .o)
+          ( cd "$members" && avr32-ar x "$libc" "$member" )
+          avr32-objdump -d "$members/$member" > "$libout/dis/$stem.dis"
+          ;;
+      esac
+    done < <(avr32-ar t "$libc")
+    rm -rf "$members"
+  fi
+fi
+
 echo "build-one: wrote $out"
