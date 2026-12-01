@@ -7,17 +7,17 @@ Compares the code generated for one real UC3 program by two published AVR32 tool
 | `ghcr.io/lmorrisonnautel/avr32-gnu-toolchain:3.4.3.820` | GCC 4.4.7, the final Atmel toolchain |
 | `ghcr.io/lmorrisonnautel/avr32-gnu-toolchain:gcc-4.9` | GCC 4.9.4 |
 
-The program is the FreeRTOS V8.2.3 EVK1100 demo, `FreeRTOS/Demo/AVR32_UC3/AT32UC3A/GCC`, part `uc3a0512`. That tag is the last numbered FreeRTOS release before the MIT relicensing. Its GCC makefile is the EVK1100 demo the FreeRTOS AVR32 page documents, and the kernel port is in the same tree. The commit is pinned in [`sources.list`](sources.list).
+The program is the EVK1100 GCC example in ASF 3.43.0, `thirdparty/freertos/demo/avr32_uc3_example/at32uc3a0512_evk1100/gcc`, part `uc3a0512`. That example is wired to FreeRTOS 7.0.0 and `ARCH=ucr2`, and it compiles ASF's own UC3 drivers. The commit is pinned in [`sources.list`](sources.list). ASF 3.43.0 also vendors FreeRTOS 7.3.0 through 10.0.0, and those trees contain Cortex-M ports only.
 
 This work is undertaken on a best-effort basis. There is no warranty of suitability for any purpose.
 
 ## What is compared
 
-`-O0` is the optimization the demo's own makefile requests. `-O2` and `-Os` are the quality comparison. Both builds keep `-ffunction-sections`, `-fdata-sections`, and the demo's `--gc-sections` link. The makefile's `-march=uc` is passed as `-march=ucr2`, because that is the architecture `-mpart=uc3a0512` already selects and the generic `uc` name now conflicts with it. `compat/uc3-header-names.h` is force-included so the 2007 demo's pin names and INTC priority-field names resolve to the names in header pack 6.2.0.742. `compat/sys` supplies the Newlib helpers `set_cpu_hz` and `usart_init`, which this Newlib does not ship. Both images receive the same aliases and the same empty helpers.
+`-Os` is the optimization the example's own makefile requests. `-O0` and `-O2` are built as well. Both builds keep the makefile's `-ffunction-sections`, `-fdata-sections`, `-mrelax`, and `--gc-sections` link. The makefile's `-mno-cond-exec-before-reload` is removed for both images, because GCC 4.9.4 does not define that GCC 4.4 option.
 
 The report has two sizes:
 
-- **Project object `.text`.** The demo, the FreeRTOS kernel, and the UC3 drivers, compiled by each compiler. Newlib and libgcc are not in this sum.
+- **Project object `.text`.** The example, the FreeRTOS kernel, and the UC3 drivers, compiled by each compiler. Newlib and libgcc are not in this sum.
 - **Linked image `.text`.** The ELF, which also contains newlib and libgcc from that image. Those libraries were themselves built by the compiler in the image.
 
 A larger function is a candidate to inspect. It is not by itself a failed build. The hand-written port assembly is the same source in both builds.
@@ -32,4 +32,8 @@ bash scripts/run.sh
 
 The report is `out/report.md`. GitHub Actions runs the same script and uploads `out`.
 
-Scripts in this repository are MIT. FreeRTOS 8.2.3 is the historical GPL distribution with the FreeRTOS exception. The EVK1100 makefile and drivers carry Atmel's license in their own files. None of that source is vendored here.
+## Stretch goal
+
+The UC3 GCC port in ASF 3.43.0 is the last AVR32 FreeRTOS port that framework shipped, and it targets FreeRTOS 7.0.0. A later project is to carry `portable/gcc/avr32_uc3`, and the ASF UC3 drivers that port calls, onto an upstream FreeRTOS 11 or newer kernel.
+
+Scripts in this repository are MIT. FreeRTOS 7.0.0 is the historical GPL distribution with the FreeRTOS exception. ASF 3.43.0 carries Microchip's license in its own files, including the term that it is used with a Microchip microcontroller. None of that source is vendored here.

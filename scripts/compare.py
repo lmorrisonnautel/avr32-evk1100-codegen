@@ -112,10 +112,11 @@ def main():
     body = [
         "# EVK1100 FreeRTOS code size",
         "",
-        "FreeRTOS V8.2.3 demo `FreeRTOS/Demo/AVR32_UC3/AT32UC3A/GCC`, "
-        "board `EVK1100`, part `uc3a0512`. `-O0` is the demo's own setting. "
-        "`-O2` and `-Os` are the quality comparison. A positive delta means "
-        "the GCC 4.9.4 image emitted more `.text`.",
+        "ASF 3.43.0 EVK1100 example "
+        "`thirdparty/freertos/demo/avr32_uc3_example`, FreeRTOS 7.0.0, "
+        "part `uc3a0512`. `-Os` is the example's own setting. `-O0` and "
+        "`-O2` are the other two points. A positive delta means the GCC "
+        "4.9.4 image emitted more `.text`.",
         "",
     ]
     for level in LEVELS:

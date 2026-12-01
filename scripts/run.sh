@@ -1,6 +1,6 @@
 #!/bin/bash
-# Fetch FreeRTOS, build the EVK1100 demo with both published images, and
-# write out/report.md. A size change does not fail the run. A missing ELF does.
+# Fetch ASF, build the EVK1100 FreeRTOS example with both published images,
+# and write out/report.md. A size change does not fail the run. A missing ELF does.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
