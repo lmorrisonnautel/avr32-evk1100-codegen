@@ -6,7 +6,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 registry=${AVR32_REGISTRY:-ghcr.io/lmorrisonnautel/avr32-gnu-toolchain}
 
-"$root/scripts/fetch.sh"
+bash "$root/scripts/fetch.sh"
 rm -rf "$root/out"
 mkdir -p "$root/out"
 
