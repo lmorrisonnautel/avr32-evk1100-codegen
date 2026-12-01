@@ -42,7 +42,7 @@ find "$tree" -type f \( -name '*.c' -o -name '*.S' \) -print0 |
 # restores the pin names that header pack 6.2 renamed.
 echo "build-one: $LABEL $OPT ($flags)"
 make -C "$demo_dir" ARCH=ucr2 OPTIMIZATION="$flags" \
-  C_EXTRA_FLAGS="-include /work/compat/uc3-header-names.h"
+  CPP_EXTRA_FLAGS="-include /work/compat/uc3-header-names.h"
 
 out=$root/out/${LABEL}-${OPT}
 mkdir -p "$out"
