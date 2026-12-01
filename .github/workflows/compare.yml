@@ -1,0 +1,26 @@
+name: EVK1100 codegen compare
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build with both toolchain images
+        run: bash scripts/run.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evk1100-codegen
+          path: out
+          if-no-files-found: ignore

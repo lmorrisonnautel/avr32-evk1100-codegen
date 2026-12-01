@@ -1,0 +1,33 @@
+#!/bin/bash
+# Fetch FreeRTOS, build the EVK1100 demo with both published images, and
+# write out/report.md. A size change does not fail the run. A missing ELF does.
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+registry=${AVR32_REGISTRY:-ghcr.io/lmorrisonnautel/avr32-gnu-toolchain}
+
+"$root/scripts/fetch.sh"
+rm -rf "$root/out"
+mkdir -p "$root/out"
+
+build() {
+  local tag=$1
+  local label=$2
+  local image=$registry:$tag
+  docker pull "$image"
+  local opt
+  for opt in O0 O2 Os; do
+    docker run --rm \
+      -v "$root:/work" \
+      -e OPT="$opt" \
+      -e LABEL="$label" \
+      --entrypoint /bin/bash \
+      "$image" \
+      /work/scripts/build-one.sh
+  done
+}
+
+build 3.4.3.820 4.4.7
+build gcc-4.9 4.9.4
+python3 "$root/scripts/compare.py"
+echo "run: wrote $root/out/report.md"

@@ -1,0 +1,9 @@
+# FreeRTOS 8.2.3, the last numbered release before the MIT relicensing.
+# The EVK1100 GCC makefile in this tag is the one the FreeRTOS AVR32 page
+# documents, and the kernel port is in the same tree. Fetched at build time.
+name=FreeRTOS
+tag=V8.2.3
+commit=64fd771d68daaf7507bbe42bc2abfe6bd74c5ec0
+url=https://github.com/FreeRTOS/FreeRTOS.git
+demo=FreeRTOS/Demo/AVR32_UC3/AT32UC3A/GCC
+elf=uc3a0512-rtosdemo.elf
