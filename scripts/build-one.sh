@@ -52,12 +52,15 @@ avr32-size -A "$out/$elf" > "$out/image-size.txt"
 avr32-nm -S -P "$out/$elf" > "$out/nm.txt"
 
 # Project objects only. The linked image also contains newlib and libgcc,
-# which each compiler built for itself.
+# which each compiler built for itself. -ffunction-sections puts each
+# function in .text.<name>, so those sections count as project text too.
 : > "$out/objects.txt"
 while IFS= read -r -d '' obj; do
   rel=${obj#"$tree/"}
-  text=$(avr32-size -A "$obj" | awk '$1 == ".text" { print $2 }')
-  text=${text:-0}
+  text=$(avr32-size -A "$obj" | awk '
+    $1 == ".text" || substr($1, 1, 6) == ".text." { sum += $2 }
+    END { print sum + 0 }
+  ')
   printf '%s %s\n' "$text" "$rel" >> "$out/objects.txt"
 done < <(find "$tree" -type f -name '*.o' -print0)
 
