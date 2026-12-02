@@ -15,6 +15,8 @@ This work is undertaken on a best-effort basis. There is no warranty of suitabil
 
 `-Os` is the optimization the example's own makefile requests. `-O0` and `-O2` are built as well. Both builds keep the makefile's `-ffunction-sections`, `-fdata-sections`, `-mrelax`, and `--gc-sections` link. The makefile's `-mno-cond-exec-before-reload` is removed for both images, because GCC 4.9.4 does not define that GCC 4.4 option.
 
+A third batch builds the same three levels with the GCC 4.9.4 image and adds `-flto` to the C, C++, and link lines. GCC 4.4.7 has no `-flto`. The linked `.text` is the LTO result. The project object sum is not: a slim LTO object holds compiler bytecode rather than a `.text` section.
+
 The report has two sizes:
 
 - **Project object `.text`.** The example, the FreeRTOS kernel, and the UC3 drivers, compiled by each compiler. Newlib and libgcc are not in this sum.

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Fetch ASF, build the EVK1100 FreeRTOS example with both published images,
-# and write out/report.md. A size change does not fail the run. A missing ELF does.
+# then again with GCC 4.9 and -flto, and write out/report.md. A size change
+# does not fail the run. A missing ELF does.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -13,6 +14,7 @@ mkdir -p "$root/out"
 build() {
   local tag=$1
   local label=$2
+  local lto=${3:-0}
   local image=$registry:$tag
   docker pull "$image"
   local opt
@@ -21,6 +23,7 @@ build() {
       -v "$root:/work" \
       -e OPT="$opt" \
       -e LABEL="$label" \
+      -e LTO="$lto" \
       --entrypoint /bin/bash \
       "$image" \
       /work/scripts/build-one.sh
@@ -29,5 +32,6 @@ build() {
 
 build 3.4.3.820 4.4.7
 build gcc-4.9 4.9.4
+build gcc-4.9 4.9.4-lto 1
 python3 "$root/scripts/compare.py"
 echo "run: wrote $root/out/report.md"

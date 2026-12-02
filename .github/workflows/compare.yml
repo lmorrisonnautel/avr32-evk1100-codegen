@@ -11,11 +11,11 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build with both toolchain images
+      - name: Build both images and the GCC 4.9 -flto batch
         run: bash scripts/run.sh
 
       - uses: actions/upload-artifact@v4

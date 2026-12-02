@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "out"
 BASE = "4.4.7"
 CAND = "4.9.4"
+LTO = "4.9.4-lto"
 LEVELS = ("O0", "O2", "Os")
 TEXT_TYPES = set("Tt")
 
@@ -44,13 +45,20 @@ def symbols(path):
     return sizes
 
 
-def delta_rows(base, cand, limit=25):
+def delta_rows(base, cand, limit=25, absent_as_zero=False):
     names = sorted(set(base) | set(cand))
     rows = []
     for name in names:
         before = base.get(name)
         after = cand.get(name)
-        if before is None or after is None or before == after:
+        if before is None or after is None:
+            if not absent_as_zero:
+                continue
+            if before is None:
+                before = 0
+            if after is None:
+                after = 0
+        if before == after:
             continue
         rows.append((after - before, name, before, after))
     rows.sort(key=lambda row: (-abs(row[0]), row[1]))
@@ -108,6 +116,50 @@ def level_report(level):
     return lines
 
 
+def lto_report(level):
+    labels = (BASE, CAND, LTO)
+    dirs = {}
+    for label in labels:
+        directory = OUT / ("%s-%s" % (label, level))
+        if not (directory / "image-size.txt").is_file():
+            raise SystemExit("missing build output %s" % directory)
+        dirs[label] = directory
+    sizes = {label: image_text(dirs[label] / "image-size.txt") for label in labels}
+    lines = []
+    lines.append("## %s" % level)
+    lines.append("")
+    lines.append(
+        "| | %s | %s | %s -flto | vs %s | vs %s |"
+        % (BASE, CAND, CAND, BASE, CAND)
+    )
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+    lines.append(
+        "| Linked image `.text` | %d | %d | %d | %+d | %+d |"
+        % (sizes[BASE], sizes[CAND], sizes[LTO],
+           sizes[LTO] - sizes[BASE], sizes[LTO] - sizes[CAND])
+    )
+    lines.append("")
+    lines.append(
+        "Linked text symbols that `-flto` changed relative to the GCC 4.9.4 "
+        "build at the same `-O` level. A symbol present on only one side "
+        "counts as zero on the other, so a function LTO inlined away is visible."
+    )
+    lines.append("")
+    lines.append("| delta | symbol | %s | %s -flto |" % (CAND, CAND))
+    lines.append("| ---: | --- | ---: | ---: |")
+    rows = delta_rows(
+        symbols(dirs[CAND] / "nm.txt"),
+        symbols(dirs[LTO] / "nm.txt"),
+        absent_as_zero=True,
+    )
+    if not rows:
+        lines.append("| 0 | | | |")
+    for delta, name, before, after in rows:
+        lines.append("| %+d | `%s` | %d | %d |" % (delta, name, before, after))
+    lines.append("")
+    return lines
+
+
 def main():
     body = [
         "# EVK1100 FreeRTOS code size",
@@ -121,6 +173,17 @@ def main():
     ]
     for level in LEVELS:
         body.extend(level_report(level))
+    body.extend([
+        "# GCC 4.9.4 with -flto",
+        "",
+        "`-flto` is added to the C, C++, and link lines of a second GCC 4.9.4 "
+        "pass at the same three levels. The linked `.text` is the result. "
+        "Slim LTO objects hold bytecode rather than a `.text` section, so "
+        "the project object sum is not compared here.",
+        "",
+    ])
+    for level in LEVELS:
+        body.extend(lto_report(level))
     report = OUT / "report.md"
     report.write_text("\n".join(body), encoding="utf-8", newline="\n")
     sys.stdout.write(report.read_text(encoding="utf-8"))

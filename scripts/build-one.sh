@@ -36,7 +36,17 @@ makefile=$tree/avr32/utils/make/Makefile.avr32.in
 grep -q mno-cond-exec-before-reload "$makefile"
 sed -i '/mno-cond-exec-before-reload/d' "$makefile"
 
-echo "build-one: $LABEL $OPT (-O$level)"
+# -flto belongs on the compile lines and on the gcc link line. Putting it
+# in LDFLAGS from the make command line would replace -Wl,-e,_trampoline.
+if [[ ${LTO:-0} == 1 ]]; then
+  grep -q -- '-ffunction-sections -fdata-sections' "$makefile"
+  grep -q -- '-Wl,--gc-sections' "$makefile"
+  sed -i 's/-ffunction-sections -fdata-sections/-ffunction-sections -fdata-sections -flto/' "$makefile"
+  sed -i 's/-Wl,--gc-sections/-Wl,--gc-sections -flto/' "$makefile"
+  grep -q -- '-flto' "$makefile"
+fi
+
+echo "build-one: $LABEL $OPT (-O$level) LTO=${LTO:-0}"
 out=$root/out/${LABEL}-${OPT}
 mkdir -p "$out"
 # Keep the recipe. --linkrelax and --relax are added by the compiler
