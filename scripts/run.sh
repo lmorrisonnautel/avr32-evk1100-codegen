@@ -1,8 +1,8 @@
 #!/bin/bash
-# Fetch ASF, build the EVK1100 FreeRTOS example with both published images,
-# then again with GCC 4.9 and -flto, and write out/report.md. A size change
-# does not fail the run. A missing ELF from the 4.4.7 or plain 4.9.4 build
-# does. The -flto batch records a compiler refusal in the report.
+# Fetch ASF, build the EVK1100 FreeRTOS example with the published images,
+# then again with -flto, and write out/report.md. A size change does not
+# fail the run. A missing ELF from the plain 4.4.7, 4.9.4, or 6.5.0 build
+# does. An -flto batch records a compiler refusal in the report.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -39,6 +39,10 @@ build 3.4.3.820 4.4.7
 build gcc-4.9 4.9.4
 if ! build gcc-4.9 4.9.4-lto 1; then
   echo "run: GCC 4.9 -flto batch did not produce an ELF"
+fi
+build gcc-6.5 6.5.0
+if ! build gcc-6.5 6.5.0-lto 1; then
+  echo "run: GCC 6.5 -flto batch did not produce an ELF"
 fi
 python3 "$root/scripts/compare.py"
 echo "run: wrote $root/out/report.md"

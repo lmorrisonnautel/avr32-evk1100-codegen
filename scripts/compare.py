@@ -9,6 +9,8 @@ OUT = ROOT / "out"
 BASE = "4.4.7"
 CAND = "4.9.4"
 LTO = "4.9.4-lto"
+GCC6 = "6.5.0"
+GCC6_LTO = "6.5.0-lto"
 LEVELS = ("O0", "O2", "Os")
 TEXT_TYPES = set("Tt")
 
@@ -181,6 +183,109 @@ def lto_report(level):
     return lines
 
 
+def require_build(label, level):
+    directory = OUT / ("%s-%s" % (label, level))
+    if not (directory / "image-size.txt").is_file():
+        raise SystemExit("missing build output %s" % directory)
+    return directory
+
+
+def forward_report(level):
+    labels = (BASE, CAND, GCC6)
+    dirs = {label: require_build(label, level) for label in labels}
+    images = {label: image_text(dirs[label] / "image-size.txt") for label in labels}
+    obj_sum = {
+        label: sum(objects(dirs[label] / "objects.txt").values())
+        for label in labels
+    }
+    lines = []
+    lines.append("## %s" % level)
+    lines.append("")
+    lines.append(
+        "| | %s | %s | %s | vs %s | vs %s |"
+        % (BASE, CAND, GCC6, BASE, CAND)
+    )
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+    lines.append(
+        "| Project object `.text` | %d | %d | %d | %+d | %+d |"
+        % (obj_sum[BASE], obj_sum[CAND], obj_sum[GCC6],
+           obj_sum[GCC6] - obj_sum[BASE], obj_sum[GCC6] - obj_sum[CAND])
+    )
+    lines.append(
+        "| Linked image `.text` | %d | %d | %d | %+d | %+d |"
+        % (images[BASE], images[CAND], images[GCC6],
+           images[GCC6] - images[BASE], images[GCC6] - images[CAND])
+    )
+    lines.append("")
+    lines.append(
+        "Linked text symbols that GCC 6.5.0 changed relative to GCC 4.9.4 "
+        "at the same `-O` level. This includes newlib and libgcc."
+    )
+    lines.append("")
+    lines.append("| delta | symbol | %s | %s |" % (CAND, GCC6))
+    lines.append("| ---: | --- | ---: | ---: |")
+    rows = delta_rows(
+        symbols(dirs[CAND] / "nm.txt"),
+        symbols(dirs[GCC6] / "nm.txt"),
+    )
+    if not rows:
+        lines.append("| 0 | | | |")
+    for delta, name, before, after in rows:
+        lines.append("| %+d | `%s` | %d | %d |" % (delta, name, before, after))
+    lines.append("")
+    return lines
+
+
+def forward_lto_report(level):
+    plain = require_build(GCC6, level)
+    base = require_build(BASE, level)
+    lto_dir = OUT / ("%s-%s" % (GCC6_LTO, level))
+    lines = []
+    lines.append("## %s" % level)
+    lines.append("")
+    if not (lto_dir / "image-size.txt").is_file():
+        lines.append("`-flto` did not produce a linked image.")
+        lines.append("")
+        lines.append(lto_stop(lto_dir))
+        lines.append("")
+        return lines
+    sizes = {
+        BASE: image_text(base / "image-size.txt"),
+        GCC6: image_text(plain / "image-size.txt"),
+        GCC6_LTO: image_text(lto_dir / "image-size.txt"),
+    }
+    lines.append(
+        "| | %s | %s | %s -flto | vs %s | vs %s |"
+        % (BASE, GCC6, GCC6, BASE, GCC6)
+    )
+    lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+    lines.append(
+        "| Linked image `.text` | %d | %d | %d | %+d | %+d |"
+        % (sizes[BASE], sizes[GCC6], sizes[GCC6_LTO],
+           sizes[GCC6_LTO] - sizes[BASE], sizes[GCC6_LTO] - sizes[GCC6])
+    )
+    lines.append("")
+    lines.append(
+        "Linked text symbols that `-flto` changed relative to the plain "
+        "GCC 6.5.0 build. A symbol present on only one side counts as zero "
+        "on the other."
+    )
+    lines.append("")
+    lines.append("| delta | symbol | %s | %s -flto |" % (GCC6, GCC6))
+    lines.append("| ---: | --- | ---: | ---: |")
+    rows = delta_rows(
+        symbols(plain / "nm.txt"),
+        symbols(lto_dir / "nm.txt"),
+        absent_as_zero=True,
+    )
+    if not rows:
+        lines.append("| 0 | | | |")
+    for delta, name, before, after in rows:
+        lines.append("| %+d | `%s` | %d | %d |" % (delta, name, before, after))
+    lines.append("")
+    return lines
+
+
 def main():
     body = [
         "# EVK1100 FreeRTOS code size",
@@ -205,6 +310,25 @@ def main():
     ])
     for level in LEVELS:
         body.extend(lto_report(level))
+    body.extend([
+        "# GCC 6.5.0",
+        "",
+        "The same three levels, built with the GCC 6.5.0 image. A positive "
+        "delta means that image emitted more `.text` than the column it is "
+        "compared with. `-Os` is the size bar against the 4.4.7 image.",
+        "",
+    ])
+    for level in LEVELS:
+        body.extend(forward_report(level))
+    body.extend([
+        "# GCC 6.5.0 with -flto",
+        "",
+        "`-flto` is added to the C, C++, and link lines of a second GCC 6.5.0 "
+        "pass at the same three levels.",
+        "",
+    ])
+    for level in LEVELS:
+        body.extend(forward_lto_report(level))
     report = OUT / "report.md"
     report.write_text("\n".join(body), encoding="utf-8", newline="\n")
     sys.stdout.write(report.read_text(encoding="utf-8"))
