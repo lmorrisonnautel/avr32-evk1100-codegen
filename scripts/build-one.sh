@@ -38,11 +38,14 @@ sed -i '/mno-cond-exec-before-reload/d' "$makefile"
 
 # -flto belongs on the compile lines and on the gcc link line. Putting it
 # in LDFLAGS from the make command line would replace -Wl,-e,_trampoline.
+# The section flags are already on the compile lines. GCC 4.9's lto-wrapper
+# drops that saved copy, and forwards a Common option only when the gcc
+# link line repeats it. --gc-sections then sees one section per function.
 if [[ ${LTO:-0} == 1 ]]; then
   grep -q -- '-ffunction-sections -fdata-sections' "$makefile"
   grep -q -- '-Wl,--gc-sections' "$makefile"
   sed -i 's/-ffunction-sections -fdata-sections/-ffunction-sections -fdata-sections -flto/' "$makefile"
-  sed -i 's/-Wl,--gc-sections/-Wl,--gc-sections -flto/' "$makefile"
+  sed -i 's/-Wl,--gc-sections/-ffunction-sections -fdata-sections -flto -Wl,--gc-sections/' "$makefile"
   grep -q -- '-flto' "$makefile"
 fi
 
