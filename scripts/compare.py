@@ -116,14 +116,35 @@ def level_report(level):
     return lines
 
 
+def lto_stop(directory):
+    log = directory / "build.log"
+    if not log.is_file():
+        return "the build produced no log and no ELF"
+    for line in log.read_text(encoding="latin1", errors="replace").splitlines():
+        if "sorry, unimplemented" in line or ": error:" in line:
+            return line.strip()
+    return "the link did not produce an ELF"
+
+
 def lto_report(level):
     labels = (BASE, CAND, LTO)
     dirs = {}
-    for label in labels:
+    for label in (BASE, CAND):
         directory = OUT / ("%s-%s" % (label, level))
         if not (directory / "image-size.txt").is_file():
             raise SystemExit("missing build output %s" % directory)
         dirs[label] = directory
+    lto_dir = OUT / ("%s-%s" % (LTO, level))
+    lines = []
+    lines.append("## %s" % level)
+    lines.append("")
+    if not (lto_dir / "image-size.txt").is_file():
+        lines.append("`-flto` did not produce a linked image.")
+        lines.append("")
+        lines.append(lto_stop(lto_dir))
+        lines.append("")
+        return lines
+    dirs[LTO] = lto_dir
     sizes = {label: image_text(dirs[label] / "image-size.txt") for label in labels}
     lines = []
     lines.append("## %s" % level)
